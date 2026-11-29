@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1 – Caesar Cipher (Bitwise Key)</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<p><a href="/">← All labs</a></p>
+<h1>Lab 1 – Caesar Cipher (Bitwise Key)</h1>
+<h2>Implement caeser cipher(Bit wise) key.</h2>
+<h3>Python</h3>
+<p>Implemented in <code>lab1_caesar.py</code> (Python 3). All arithmetic inside the cipher is done with bitwise operators only (<code>&amp;</code>, <code>^</code>, <code>&lt;&lt;</code>, and masked wraparound instead of <code>%</code>), so the shift never uses the <code>+</code> or <code>-</code> operators. Non-letter characters are copied through unchanged.</p>
+<p>Run:</p>
+<pre><code>$ python3 lab1_caesar.py</code></pre>
+<p>Source:</p>
+<pre><code># Lab 1: Caesar cipher, modular shift done with bitwise operations only.
+
+MASK = 0xFFFFFFFF
+
+
+def bit_add(a, b):
+    &quot;&quot;&quot;(a + b) using only bitwise operators; wraps at 2**32 (like a byte&#x27;s carry).&quot;&quot;&quot;
+    a &amp;= MASK
+    b &amp;= MASK
+    while b:
+        carry = a &amp; b
+        a = (a ^ b) &amp; MASK
+        b = (carry &lt;&lt; 1) &amp; MASK
+    return a
+
+
+def bit_sub(a, b):
+    &quot;&quot;&quot;a - b via two&#x27;s complement (bitwise only). Caller keeps a &gt;= b.&quot;&quot;&quot;
+    neg_b = bit_add((~b) &amp; MASK, 1)      # -b in two&#x27;s complement
+    return bit_add(a, neg_b)
+
+
+NEG26 = bit_add((~26) &amp; MASK, 1)         # two&#x27;s complement of 26 = 2**32 - 26
+
+
+def mod26(x):
+    &quot;&quot;&quot;Reduce a non-negative x to 0..25 using bitwise add/subtract only.&quot;&quot;&quot;
+    while x &gt;= 26:
+        x = bit_add(x, NEG26)            # x &gt;= 26, so this is x - 26
+    return x
+
+
+def shift_char(ch, key):
+    if &quot;A&quot; &lt;= ch &lt;= &quot;Z&quot;:
+        base = 65
+    elif &quot;a&quot; &lt;= ch &lt;= &quot;z&quot;:
+        base = 97
+    else:
+        return ch
+    idx = ord(ch) - base
+    return chr(base + mod26(bit_add(idx, key)))
+
+
+def encrypt(pt, key):
+    key = mod26(key)
+    return &quot;&quot;.join(shift_char(c, key) for c in pt)
+
+
+def decrypt(ct, key):
+    key = mod26(key)
+    inv = 0 if key == 0 else bit_sub(26, key)   # additive inverse mod 26
+    return &quot;&quot;.join(shift_char(c, inv) for c in ct)
+
+
+KEY = 0b00000101  # key given in bits: 00000101 = 5
+
+if __name__ == &quot;__main__&quot;:
+    plain = &quot;Information Security Labs&quot;
+    print(&quot;key (binary)      : %s = %d&quot; % (format(KEY, &quot;08b&quot;), KEY))
+    print(&quot;plaintext          :&quot;, plain)
+    cipher = encrypt(plain, KEY)
+    print(&quot;ciphertext         :&quot;, cipher)
+    print(&quot;decrypted          :&quot;, decrypt(cipher, KEY))
+    print(&quot;round trip matches :&quot;, decrypt(cipher, KEY) == plain)</code></pre>
+<p>Output:</p>
+<pre><code>key (binary)      : 00000101 = 5
+plaintext          : Information Security Labs
+ciphertext         : Nsktwrfynts Xjhzwnyd Qfgx
+decrypted          : Information Security Labs
+round trip matches : True</code></pre>
+<p>A round-trip check (encrypt then decrypt returns the original) is included in the output above.</p>
+<h3>JavaScript (interactive)</h3>
+<p>The same cipher in JavaScript, in <code>lab1_caesar.js</code>. As in the Python version, every arithmetic step is a bitwise operation (<code>&amp;</code>, <code>^</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;&gt;</code>), with no <code>+</code>, <code>-</code> or <code>%</code> anywhere in the file. It runs in this page: type text, click the key bits, and switch between encrypt and decrypt — the result updates as you type. (The code that connects the form to the cipher is inline in this page.)</p>
+<div class="widget" id="lab1-widget" hidden>
+  <label class="label" for="lab1-text" id="lab1-in-label">Plaintext</label>
+  <textarea id="lab1-text" rows="2" spellcheck="false" autocomplete="off">Information Security Labs</textarea>
+  <div class="controls">
+    <fieldset>
+      <legend>Mode</legend>
+      <label><input type="radio" name="lab1-mode" value="encrypt" checked> Encrypt</label>
+      <label><input type="radio" name="lab1-mode" value="decrypt"> Decrypt</label>
+    </fieldset>
+    <fieldset>
+      <legend>Key — click a bit to flip it</legend>
+      <div class="bits" id="lab1-bits"></div>
+      <p class="hint" id="lab1-key"></p>
+    </fieldset>
+  </div>
+  <div class="outrow">
+    <span class="label" id="lab1-out-label">Ciphertext</span>
+    <button type="button" class="swap" id="lab1-swap">⇄ Decrypt the result</button>
+  </div>
+  <pre class="result" id="lab1-out"></pre>
+  <p class="hint" id="lab1-check"></p>
+  <div id="lab1-trace-wrap" hidden>
+    <span class="label">How each character is shifted <span class="hint">(decimal on top, 8-bit binary underneath)</span></span>
+    <div class="scroll">
+      <table class="trace">
+        <thead><tr><th>in</th><th>idx</th><th>key</th><th>idx + key</th><th>mod 26</th><th>out</th></tr></thead>
+        <tbody id="lab1-trace"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<noscript><p class="hint">The interactive version needs JavaScript enabled.</p></noscript>
+<p>Run (Node.js):</p>
+<pre><code>$ node lab1_caesar.js</code></pre>
+<p>Source:</p>
+<pre><code>// Lab 1: Caesar cipher with a bitwise key (JavaScript version of lab1_caesar.py).
+// Every arithmetic step is a bitwise operation (&amp;, ^, &lt;&lt;, ~, &gt;&gt;&gt;): no +, - or %.
+// `node lab1_caesar.js` prints a sample; index.html uses these functions interactively.
+
+const KEY = 0b00000101; // key given in bits: 00000101 = 5
+
+
+function bitAdd(a, b) {
+  // a + b by carry propagation. `&gt;&gt;&gt; 0` is how JS masks to an unsigned 32-bit
+  // value (Python's `&amp; MASK`); a carry out of bit 31 is dropped, so the sum
+  // wraps at 2 ** 32 like the Python version.
+  a &gt;&gt;&gt;= 0;
+  b &gt;&gt;&gt;= 0;
+  while (b) {
+    const carry = (a &amp; b) &lt;&lt; 1;
+    a = (a ^ b) &gt;&gt;&gt; 0;
+    b = carry &gt;&gt;&gt; 0;
+  }
+  return a;
+}
+
+
+function bitSub(a, b) {
+  // a - b, for a &gt;= b: add the two's complement of b, which is (~b) + 1.
+  return bitAdd(a, bitAdd((~b) &gt;&gt;&gt; 0, 1));
+}
+
+
+const NEG26 = bitAdd((~26) &gt;&gt;&gt; 0, 1); // two's complement of 26 = 2 ** 32 - 26
+
+
+function mod26(x) {
+  // Reduce a non-negative x to 0..25 by subtracting 26 until it fits.
+  while (x &gt;= 26) x = bitAdd(x, NEG26);
+  return x;
+}
+
+
+function shiftChar(ch, key) {
+  const code = ch.charCodeAt(0);
+  const base = code &gt;= 65 &amp;&amp; code &lt;= 90 ? 65 : code &gt;= 97 &amp;&amp; code &lt;= 122 ? 97 : 0;
+  if (base === 0) return { ch: ch, out: ch }; // not a letter: copied through unchanged
+  const idx = bitSub(code, base); // A/a = 0 ... Z/z = 25
+  const sum = bitAdd(idx, key);
+  const mod = mod26(sum);
+  return {
+    ch: ch,
+    base: base,
+    idx: idx,
+    key: key,
+    sum: sum,
+    mod: mod,
+    out: String.fromCharCode(bitAdd(base, mod)),
+  };
+}
+
+
+// encrypt() and decrypt() return { text, rows }: the result string, plus the
+// shiftChar() record of every character (used by the interactive page).
+function crypt(text, key, decrypting) {
+  let k = mod26(key);
+  if (decrypting &amp;&amp; k !== 0) k = bitSub(26, k); // shift back by the additive inverse
+  const rows = Array.from(text, (ch) =&gt; shiftChar(ch, k));
+  return { text: rows.map((r) =&gt; r.out).join(""), rows: rows };
+}
+
+
+function encrypt(text, key) {
+  return crypt(text, key, false);
+}
+
+
+function decrypt(text, key) {
+  return crypt(text, key, true);
+}
+
+
+if (typeof window === "undefined") {
+  // Not in a browser (e.g. `node lab1_caesar.js`): print the same sample as the Python version.
+  const plain = "Information Security Labs";
+  const cipher = encrypt(plain, KEY).text;
+  console.log("key (binary)      :", KEY.toString(2).padStart(8, "0"), "=", KEY);
+  console.log("plaintext          :", plain);
+  console.log("ciphertext         :", cipher);
+  console.log("decrypted          :", decrypt(cipher, KEY).text);
+  console.log("round trip matches :", decrypt(cipher, KEY).text === plain);
+}</code></pre>
+<p>Output:</p>
+<pre><code>key (binary)      : 00000101 = 5
+plaintext          : Information Security Labs
+ciphertext         : Nsktwrfynts Xjhzwnyd Qfgx
+decrypted          : Information Security Labs
+round trip matches : true</code></pre>
+<p>The output matches the Python version above; JavaScript only spells its boolean <code>true</code> in lower case.</p>
+</main>
+<script src="lab1_caesar.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById("lab1-" + id);
+  const widget = $("widget"), input = $("text"), out = $("out"), swap = $("swap");
+  const [encryptMode, decryptMode] = document.querySelectorAll('input[name="lab1-mode"]');
+  const tbody = $("trace");
+  const MAX_ROWS = 40; // characters listed in the table
+  let key = KEY;
+
+  const el = (tag, cls, child) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (child != null) node.append(child);
+    return node;
+  };
+  const bin = (n) => n.toString(2).padStart(8, "0");
+  const show = (ch) => ({ " ": "␣", "\n": "↵", "\t": "⇥" })[ch] || ch;
+
+  // One toggle button per bit of the key, most significant first.
+  const bits = [128, 64, 32, 16, 8, 4, 2, 1].map((weight) => {
+    const node = el("button", "bit", el("small", null, weight));
+    node.type = "button";
+    node.setAttribute("aria-label", "Bit worth " + weight);
+    node.append(el("b", null, "0"));
+    node.addEventListener("click", () => {
+      key ^= weight;
+      update();
+    });
+    return { weight: weight, node: node };
+  });
+  $("bits").append(...bits.map((bit) => bit.node));
+
+  function update() {
+    const decrypting = decryptMode.checked;
+    const text = input.value;
+    const result = (decrypting ? decrypt : encrypt)(text, key);
+    const k = mod26(key);
+
+    bits.forEach((bit) => {
+      const on = (key & bit.weight) !== 0;
+      bit.node.lastChild.textContent = on ? "1" : "0";
+      bit.node.setAttribute("aria-pressed", on);
+    });
+    $("key").textContent =
+      "key = 0b" + bin(key) + " = " + key + "   →   key mod 26 = " + k +
+      (decrypting && k !== 0 ? "   →   shift back by 26 − " + k + " = " + bitSub(26, k) : "");
+    $("in-label").textContent = decrypting ? "Ciphertext" : "Plaintext";
+    $("out-label").textContent = decrypting ? "Plaintext" : "Ciphertext";
+    swap.textContent = decrypting ? "⇄ Encrypt the result" : "⇄ Decrypt the result";
+    out.textContent = result.text;
+
+    // Live self-check, like the "round trip matches" line the scripts print.
+    const back = (decrypting ? encrypt : decrypt)(result.text, key).text;
+    $("check").textContent =
+      text === "" ? "" :
+      "Round trip (" + (decrypting ? "decrypt → encrypt" : "encrypt → decrypt") + "): " +
+      (back === text ? "returns the original text ✓" : "does not return the original text ✗");
+
+    // One row per character: decimal on top, 8-bit binary underneath.
+    tbody.textContent = "";
+    result.rows.slice(0, MAX_ROWS).forEach((r) => {
+      const tr = el("tr", r.base ? null : "unchanged");
+      tr.append(el("td", null, show(r.ch)));
+      if (r.base) {
+        [r.idx, r.key, r.sum].forEach((n) => {
+          const td = el("td", null, n);
+          td.append(el("small", null, bin(n)));
+          tr.append(td);
+        });
+        tr.append(el("td", null, r.sum >= 26 ? r.sum + " − 26 = " + r.mod : String(r.mod)));
+      } else {
+        const td = el("td", null, "unchanged");
+        td.colSpan = 4;
+        tr.append(td);
+      }
+      tr.append(el("td", null, show(r.out)));
+      tbody.append(tr);
+    });
+    if (result.rows.length > MAX_ROWS) {
+      const td = el("td", "dim", "… " + (result.rows.length - MAX_ROWS) + " more characters not shown");
+      td.colSpan = 6;
+      tbody.append(el("tr", null, td));
+    }
+    $("trace-wrap").hidden = result.rows.length === 0;
+  }
+
+  input.addEventListener("input", update);
+  [encryptMode, decryptMode].forEach((mode) => mode.addEventListener("change", update));
+  // Move the result into the input and switch mode: one click = one round trip.
+  swap.addEventListener("click", () => {
+    input.value = out.textContent;
+    [encryptMode.checked, decryptMode.checked] = [decryptMode.checked, encryptMode.checked];
+    update();
+  });
+  update();
+  widget.hidden = false;
+})();
+</script>
+</body>
+</html>

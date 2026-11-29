@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 2 – Rail Fence Cipher (Row = 2)</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<p><a href="/">← All labs</a></p>
+<h1>Lab 2 – Rail Fence Cipher (Row = 2)</h1>
+<h2>Implement railfence cipher with row = 2.</h2>
+<h3>Python</h3>
+<p>Implemented in <code>lab2_railfence.py</code> (Python 3). The text is written out on 2 rails in a zig-zag, then read off rail by rail to form the ciphertext. Decryption rebuilds the same zig-zag pattern and walks it to pull each character back into its original position.</p>
+<p>Run:</p>
+<pre><code>$ python3 lab2_railfence.py</code></pre>
+<p>Source:</p>
+<pre><code># Lab 2: Rail fence cipher with rows = 2.
+
+ROWS = 2
+
+
+def encrypt(pt, rows):
+    rails = [[] for _ in range(rows)]
+    rail, step = 0, 1
+    for ch in pt:
+        rails[rail].append(ch)
+        if rail == 0:
+            step = 1
+        elif rail == rows - 1:
+            step = -1
+        rail += step
+    return &quot;&quot;.join(&quot;&quot;.join(r) for r in rails)
+
+
+def decrypt(ct, rows):
+    n = len(ct)
+    # Pattern of which rail each position belongs to.
+    pattern, rail, step = [], 0, 1
+    for _ in range(n):
+        pattern.append(rail)
+        if rail == 0:
+            step = 1
+        elif rail == rows - 1:
+            step = -1
+        rail += step
+    # How many characters land on each rail.
+    counts = [pattern.count(r) for r in range(rows)]
+    rails, i = [], 0
+    for c in counts:
+        rails.append(list(ct[i:i + c]))
+        i += c
+    # Walk the pattern again, pulling characters back out in order.
+    out = []
+    idx = [0] * rows
+    for r in pattern:
+        out.append(rails[r][idx[r]])
+        idx[r] += 1
+    return &quot;&quot;.join(out)
+
+
+if __name__ == &quot;__main__&quot;:
+    plain = &quot;INFORMATION SECURITY LABS&quot;
+    print(&quot;rows               :&quot;, ROWS)
+    print(&quot;plaintext          :&quot;, plain)
+    cipher = encrypt(plain, ROWS)
+    print(&quot;ciphertext         :&quot;, cipher)
+    print(&quot;decrypted          :&quot;, decrypt(cipher, ROWS))
+    print(&quot;round trip matches :&quot;, decrypt(cipher, ROWS) == plain)</code></pre>
+<p>Output:</p>
+<pre><code>rows               : 2
+plaintext          : INFORMATION SECURITY LABS
+ciphertext         : IFRAINSCRT ASNOMTO EUIYLB
+decrypted          : INFORMATION SECURITY LABS
+round trip matches : True</code></pre>
+<p>A round-trip check (encrypt then decrypt returns the original) is included in the output above.</p>
+<h3>JavaScript (interactive)</h3>
+<p>The same cipher in JavaScript, in <code>lab2_railfence.js</code>. It runs in this page: type text and switch between encrypt and decrypt — the result updates as you type, and the diagram shows the characters laid out on the rows. Rows is set to 2, as the lab asks; change it to see the zig-zag with more rows. (The code that connects the form to the cipher is inline in this page.)</p>
+<div class="widget" id="lab2-widget" hidden>
+  <label class="label" for="lab2-text" id="lab2-in-label">Plaintext</label>
+  <textarea id="lab2-text" rows="2" spellcheck="false" autocomplete="off">INFORMATION SECURITY LABS</textarea>
+  <div class="controls">
+    <fieldset>
+      <legend>Mode</legend>
+      <label><input type="radio" name="lab2-mode" value="encrypt" checked> Encrypt</label>
+      <label><input type="radio" name="lab2-mode" value="decrypt"> Decrypt</label>
+    </fieldset>
+    <fieldset>
+      <legend><label for="lab2-rows">Rows</label></legend>
+      <input type="number" id="lab2-rows" min="2" max="10" step="1" value="2">
+    </fieldset>
+  </div>
+  <div class="outrow">
+    <span class="label" id="lab2-out-label">Ciphertext</span>
+    <button type="button" class="swap" id="lab2-swap">⇄ Decrypt the result</button>
+  </div>
+  <pre class="result" id="lab2-out"></pre>
+  <p class="hint" id="lab2-check"></p>
+  <div id="lab2-fence-wrap" hidden>
+    <span class="label" id="lab2-caption"></span>
+    <div class="fence">
+      <div class="fence-scroll"><table><tbody id="lab2-grid"></tbody></table></div>
+      <div class="readout" id="lab2-readout"></div>
+    </div>
+  </div>
+</div>
+<noscript><p class="hint">The interactive version needs JavaScript enabled.</p></noscript>
+<p>Run (Node.js):</p>
+<pre><code>$ node lab2_railfence.js</code></pre>
+<p>Source:</p>
+<pre><code>// Lab 2: Rail fence cipher with rows = 2 (JavaScript version of lab2_railfence.py).
+// `node lab2_railfence.js` prints a sample; index.html uses these functions interactively.
+
+const ROWS = 2;
+
+
+// Rail index of every position of the zig-zag, e.g. [0, 1, 0, 1, ...] for rows = 2.
+function zigzag(n, rows) {
+  const pattern = [];
+  let rail = 0;
+  let step = 1;
+  for (let i = 0; i &lt; n; i++) {
+    pattern.push(rail);
+    if (rail === 0) step = 1;
+    else if (rail === rows - 1) step = -1;
+    rail += step;
+  }
+  return pattern;
+}
+
+
+// encrypt() and decrypt() both return { text, pattern, rails }:
+//   text    the result string
+//   pattern rail index of every plaintext position (zigzag() above)
+//   rails   the ciphertext cut into its rows, rails[r] = characters of row r
+// so the page can draw the fence for either direction.
+function encrypt(text, rows) {
+  const chars = Array.from(text);
+  const pattern = zigzag(chars.length, rows);
+  const rails = Array.from({ length: rows }, () =&gt; []);
+  chars.forEach((ch, i) =&gt; rails[pattern[i]].push(ch));
+  return { text: rails.flat().join(""), pattern: pattern, rails: rails.map((r) =&gt; r.join("")) };
+}
+
+
+function decrypt(text, rows) {
+  const chars = Array.from(text);
+  const pattern = zigzag(chars.length, rows);
+  // The ciphertext is the rows joined one after the other, so cut it back into rows.
+  const rails = [];
+  let i = 0;
+  for (let r = 0; r &lt; rows; r++) {
+    const count = pattern.filter((p) =&gt; p === r).length;
+    rails.push(chars.slice(i, i + count));
+    i += count;
+  }
+  // Walk the zig-zag again, taking the next character from each row in turn.
+  const used = Array(rows).fill(0);
+  const plain = pattern.map((r) =&gt; rails[r][used[r]++]);
+  return { text: plain.join(""), pattern: pattern, rails: rails.map((r) =&gt; r.join("")) };
+}
+
+
+if (typeof window === "undefined") {
+  // Not in a browser (e.g. `node lab2_railfence.js`): print the same sample as the Python version.
+  const plain = "INFORMATION SECURITY LABS";
+  const cipher = encrypt(plain, ROWS).text;
+  console.log("rows               :", ROWS);
+  console.log("plaintext          :", plain);
+  console.log("ciphertext         :", cipher);
+  console.log("decrypted          :", decrypt(cipher, ROWS).text);
+  console.log("round trip matches :", decrypt(cipher, ROWS).text === plain);
+}</code></pre>
+<p>Output:</p>
+<pre><code>rows               : 2
+plaintext          : INFORMATION SECURITY LABS
+ciphertext         : IFRAINSCRT ASNOMTO EUIYLB
+decrypted          : INFORMATION SECURITY LABS
+round trip matches : true</code></pre>
+<p>The output matches the Python version above; JavaScript only spells its boolean <code>true</code> in lower case.</p>
+</main>
+<script src="lab2_railfence.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById("lab2-" + id);
+  const widget = $("widget"), input = $("text"), out = $("out"), swap = $("swap"), rowsInput = $("rows");
+  const [encryptMode, decryptMode] = document.querySelectorAll('input[name="lab2-mode"]');
+  const grid = $("grid"), readout = $("readout");
+  const MAX_COLS = 60; // positions drawn in the diagram
+  const COLORS = ["#ffd166", "#4cc9f0", "#f78fb3", "#95e06c", "#c8b6ff", "#ffa94d", "#ffffff", "#e0e0e0", "#ffd166", "#4cc9f0"];
+  let rows = ROWS;
+
+  const el = (tag, cls, child) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (child != null) node.append(child);
+    return node;
+  };
+  // Show whitespace as a visible glyph; accepts one character or a whole string.
+  const GLYPHS = { " ": "␣", "\n": "↵", "\t": "⇥" };
+  const show = (text) => Array.from(text, (ch) => GLYPHS[ch] || ch).join("");
+  const clamp = (n) => Math.min(10, Math.max(2, Math.floor(Number(n)) || 2));
+
+  function update() {
+    const decrypting = decryptMode.checked;
+    const text = input.value;
+    const result = (decrypting ? decrypt : encrypt)(text, rows);
+    const plain = Array.from(decrypting ? result.text : text); // what the zig-zag spells out
+
+    $("in-label").textContent = decrypting ? "Ciphertext" : "Plaintext";
+    $("out-label").textContent = decrypting ? "Plaintext" : "Ciphertext";
+    swap.textContent = decrypting ? "⇄ Encrypt the result" : "⇄ Decrypt the result";
+    out.textContent = result.text;
+
+    // Live self-check, like the "round trip matches" line the scripts print.
+    const back = (decrypting ? encrypt : decrypt)(result.text, rows).text;
+    $("check").textContent =
+      text === "" ? "" :
+      "Round trip (" + (decrypting ? "decrypt → encrypt" : "encrypt → decrypt") + "): " +
+      (back === text ? "returns the original text ✓" : "does not return the original text ✗");
+
+    $("caption").textContent = decrypting
+      ? "The ciphertext is cut into rows (row 0 first), then read along the zig-zag:"
+      : "The plaintext is written along the zig-zag, then read row by row:";
+
+    // The fence: one table row per rail, one cell per position of the text.
+    const shown = Math.min(plain.length, MAX_COLS);
+    grid.textContent = "";
+    for (let r = 0; r < rows; r++) {
+      const tr = el("tr");
+      tr.style.color = COLORS[r];
+      const th = el("th", null, "Row " + r);
+      th.scope = "row";
+      tr.append(th);
+      for (let i = 0; i < shown; i++) {
+        const here = result.pattern[i] === r;
+        tr.append(el("td", here ? null : "empty", here ? show(plain[i]) : "·"));
+      }
+      grid.append(tr);
+    }
+
+    // What each row reads off: the ciphertext, cut into its rows.
+    readout.textContent = "";
+    result.rails.forEach((row, r) => {
+      const name = el("span", null, "Row " + r);
+      name.style.color = COLORS[r];
+      const line = el("div");
+      line.append(name, " = " + show(row), el("span", "dim", "  (" + Array.from(row).length + ")"));
+      readout.append(line);
+    });
+    if (plain.length > MAX_COLS) {
+      readout.append(el("div", "dim", "The diagram shows the first " + MAX_COLS + " of " + plain.length + " characters."));
+    }
+    $("fence-wrap").hidden = plain.length === 0;
+  }
+
+  input.addEventListener("input", update);
+  [encryptMode, decryptMode].forEach((mode) => mode.addEventListener("change", update));
+  rowsInput.addEventListener("input", () => {
+    rows = clamp(rowsInput.value);
+    update();
+  });
+  rowsInput.addEventListener("change", () => {
+    rowsInput.value = rows;
+  });
+  // Move the result into the input and switch mode: one click = one round trip.
+  swap.addEventListener("click", () => {
+    input.value = out.textContent;
+    [encryptMode.checked, decryptMode.checked] = [decryptMode.checked, encryptMode.checked];
+    update();
+  });
+  update();
+  widget.hidden = false;
+})();
+</script>
+</body>
+</html>
